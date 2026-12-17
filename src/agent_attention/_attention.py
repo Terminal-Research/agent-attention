@@ -15,6 +15,7 @@ from ._policy import QUESTIONS, Participation, Question, cutoffs, route
 logger = logging.getLogger(__name__)
 History = Sequence[Mapping[str, object] | str]
 _LIMIT = 4000
+_CUT = "\n[...]\n"
 _TEMPLATES = {
     name: files(__package__)
     .joinpath("templates", f"{name}.mustache")
@@ -107,7 +108,7 @@ async def decide_participation(
         prompt: Trusted description of the agent's role, duties and exclusions.
         always_allow_direct_message: Treat a confirmed private pair as addressed.
         always_allow_mention: Treat a confirmed recipient mention as addressed.
-        address_only: Skip work and reply judgments. A success has action None.
+        address_only: Skip work and reply judgments. The action is always None.
         thresholds: Optional per-question cutoffs in the closed interval [0, 1].
         model: An Aion Decisions model supporting multiple Noul questions.
         recent: Prior turns in chronological order, excluding the current message.
@@ -116,6 +117,18 @@ async def decide_participation(
     Returns:
         A recommendation without authorization, tool calls or message delivery.
     """
+    for name, value in (("prompt", prompt), ("model", model)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a nonblank string")
+    for name, switch in (
+        ("always_allow_direct_message", always_allow_direct_message),
+        ("always_allow_mention", always_allow_mention),
+        ("address_only", address_only),
+    ):
+        if type(switch) is not bool:
+            raise ValueError(f"{name} must be boolean")
+    if is_first_message is not None and type(is_first_message) is not bool:
+        raise ValueError("is_first_message must be boolean or None")
     overrides = cutoffs(thresholds)
     distribution = context.get_distribution()
     event = context.event
@@ -131,20 +144,31 @@ async def decide_participation(
         or not isinstance(payload, MessageEventPayload)
         or not text.strip()
     ):
-        return Participation("ignore", "ineligible", None, None, None, None, {}, {})
+        return Participation(
+            None if address_only else "ignore",
+            "ineligible",
+            None,
+            None,
+            None,
+            None,
+            {},
+            {},
+            credits=0,
+        )
 
     shortcut = None
     if always_allow_direct_message and payload.direct is True:
         shortcut = "direct"
     elif always_allow_mention and payload.mention is True:
         shortcut = "mention"
+    truncated = len(text) > _LIMIT
     if address_only and shortcut:
-        return route(shortcut, {}, overrides, 0)
+        return route(shortcut, {}, overrides, 0, truncated=truncated, credits=0)
 
     history, first = _history(recent, payload.direct, is_first_message)
-    truncated = len(text) > _LIMIT
     if truncated:
-        text = text[: _LIMIT // 2] + text[-_LIMIT // 2 :]
+        half = _LIMIT // 2
+        text = text[:half] + _CUT + text[-(half - len(_CUT)) :]
     selected = (
         QUESTIONS[:1] if address_only else QUESTIONS[1:] if shortcut else QUESTIONS
     )
@@ -170,10 +194,10 @@ async def decide_participation(
             for name in selected
         },
     }
-    scores, elapsed = await _client.evaluate(request, shortcut)
+    scores, elapsed, credits = await _client.evaluate(request, shortcut)
     if scores is None:
         return Participation(
-            "reply_only" if shortcut else "ignore",
+            None if address_only else ("reply_only" if shortcut else "ignore"),
             "unavailable",
             shortcut,
             True if shortcut else None,
@@ -182,5 +206,14 @@ async def decide_participation(
             {},
             {},
             elapsed,
+            truncated=truncated,
+            credits=credits,
         )
-    return route(shortcut or "model", scores, overrides, elapsed)
+    return route(
+        shortcut or "model",
+        scores,
+        overrides,
+        elapsed,
+        truncated=truncated,
+        credits=credits,
+    )

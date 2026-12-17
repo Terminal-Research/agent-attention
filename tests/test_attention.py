@@ -91,7 +91,7 @@ async def test_shortcuts_and_request_contract(evaluate):
                 "direct" if direct and dm else "mention" if mention and tag else None
             )
             names = Q[:1] if only else Q[1:] if source else Q
-            evaluate.return_value = (dict.fromkeys(names, 0.7), 2)
+            evaluate.return_value = (dict.fromkeys(names, 0.7), 2, None)
             result = await decide_participation(
                 context(direct, mention),
                 "role prompt",
@@ -122,7 +122,7 @@ async def test_shortcuts_and_request_contract(evaluate):
 async def test_truth_table_and_replay(evaluate):
     for addressed, work, reply in product((0, 1), repeat=3):
         scores = dict(zip(Q, (addressed, work, reply), strict=True))
-        evaluate.return_value = (scores, 100)
+        evaluate.return_value = (scores, 100, None)
         result = await decide_participation(context(), "role")
         action = ("ignore", "reply_only", "process_silently", "process")[
             2 * work + reply
@@ -131,7 +131,7 @@ async def test_truth_table_and_replay(evaluate):
         expected = "model" if work or reply else "conversation_complete"
         assert result.reason == (expected if addressed else "not_addressed")
         assert result.with_thresholds() == result
-    evaluate.return_value = ({"addressed": 0.2}, 6)
+    evaluate.return_value = ({"addressed": 0.2}, 6, None)
     check = await decide_participation(context(), "role", address_only=True)
     assert (
         check.action is None
@@ -143,7 +143,7 @@ async def test_truth_table_and_replay(evaluate):
 
 async def test_boundaries_and_defensive_copies(evaluate):
     scores = {"action_required": 0.5 - 1e-9, "reply_warranted": 0.42}
-    evaluate.return_value = (scores, 3)
+    evaluate.return_value = (scores, 3, None)
     initial = await decide_participation(context(True), "role")
     assert (
         initial.reason == "conversation_complete" and initial.address_source == "direct"
@@ -178,7 +178,7 @@ async def test_boundaries_and_defensive_copies(evaluate):
 
 
 async def test_history_is_flat_bounded_and_untrusted(evaluate, caplog):
-    evaluate.return_value = (dict.fromkeys(Q, 0.5), 1)
+    evaluate.return_value = (dict.fromkeys(Q, 0.5), 1, None)
 
     async def read(recent, hint=None, direct=None):
         await decide_participation(
@@ -224,7 +224,7 @@ async def test_history_is_flat_bounded_and_untrusted(evaluate, caplog):
 
 
 async def test_outage_never_grants_work(evaluate):
-    evaluate.return_value = (None, 8000)
+    evaluate.return_value = (None, 8000, None)
     for direct, mention, enabled in product([True, False], repeat=3):
         result = await decide_participation(
             context(direct, mention),
@@ -238,3 +238,41 @@ async def test_outage_never_grants_work(evaluate):
         assert result.action_required is result.reply_warranted is None
         assert result.reason == "unavailable" and not result.thresholds
         assert result.with_thresholds(reply_warranted=0) is result
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("prompt", None),
+        ("prompt", "  "),
+        ("model", 1),
+        ("model", ""),
+        ("is_first_message", 1),
+        ("always_allow_direct_message", "yes"),
+        ("always_allow_mention", 0),
+        ("address_only", None),
+    ],
+)
+async def test_validate_before_inference(evaluate, key, value):
+    with pytest.raises(ValueError, match=key):
+        await decide_participation(context(), **{"prompt": "role", key: value})
+    evaluate.assert_not_called()
+
+
+async def test_result_usage_and_address_only_failures(evaluate):
+    evaluate.return_value = (dict.fromkeys(Q, 0.5), 8, 0.25)
+    long = context(text="a" * 2000 + "b" * 2001)
+    result = await decide_participation(long, "role")
+    current = evaluate.await_args.args[0]["state"]["current"]
+    assert len(current) == 4000 and "\n[...]\n" in current
+    replay = result.with_thresholds(addressed=0.6)
+    assert replay.truncated and replay.credits == 0.25
+    evaluate.assert_awaited_once()
+    assert not (await decide_participation(context(text="x" * 4000), "role")).truncated
+    evaluate.return_value = (None, 8, None)
+    failed = await decide_participation(long, "role", address_only=True)
+    assert failed.action is failed.addressed is failed.credits is None
+    assert failed.truncated and failed.reason == "unavailable"
+    for ctx in (context(missing="payload"), context(True)):
+        check = await decide_participation(ctx, "role", address_only=True)
+        assert check.action is None and check.credits == 0

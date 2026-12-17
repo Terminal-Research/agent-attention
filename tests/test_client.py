@@ -56,7 +56,7 @@ async def test_isolation(monkeypatch, clients):
 
     async def run(tag):
         current.set(AionRuntimeContext(callback_attribution=ForwardedAttribution(tag)))
-        result, _ = await _client.evaluate({**REQUEST, "state": tag}, None)
+        result, _, _ = await _client.evaluate({**REQUEST, "state": tag}, None)
         assert result == {"work": 0.875}
 
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
@@ -123,3 +123,28 @@ async def test_timeout_and_cancellation(monkeypatch, clients):
         await task
     monkeypatch.setattr(_client, "_TIMEOUT_SECONDS", 0.01)
     assert (await _client.evaluate(REQUEST, None))[0] is None
+
+
+@pytest.mark.parametrize(
+    "cost,expected",
+    [
+        (0, 0),
+        (0.125, 0.125),
+        (True, None),
+        (-1, None),
+        (float("inf"), None),
+        (None, None),
+    ],
+)
+async def test_quote_is_optional_and_never_coerced(
+    clients, monkeypatch, cost, expected
+):
+    async def respond(client, request):
+        return {
+            "answers": {k: {"type": "noul", "noul": 0.7} for k in request["questions"]},
+            "usage": {"cost": cost},
+        }
+
+    monkeypatch.setattr(_client, "create_decision_async", respond)
+    scores, _, credits = await _client.evaluate(REQUEST, None)
+    assert scores and credits == expected

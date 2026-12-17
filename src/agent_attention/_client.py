@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-from math import isfinite
 from time import perf_counter
 
 from aion.api import aion_openai_config
@@ -33,8 +32,8 @@ def _validate(answers: dict, questions: dict) -> dict[str, float]:
 
 async def evaluate(
     request: DecisionRequest, shortcut: str | None
-) -> tuple[dict[str, float] | None, int]:
-    """Return all scores and elapsed milliseconds, or no scores on failure."""
+) -> tuple[dict[str, float] | None, int, float | None]:
+    """Return scores, elapsed milliseconds and the optional quoted credit cost."""
     start = perf_counter()
     try:
         async with asyncio.timeout(_TIMEOUT_SECONDS):
@@ -50,12 +49,8 @@ async def evaluate(
                 scores = _validate(result["answers"], request["questions"])
             usage = result.get("usage")
             cost = usage.get("cost") if isinstance(usage, dict) else None
-            if (
-                type(cost) in (int, float)
-                and 0 <= cost
-                and (type(cost) is int or isfinite(cost))
-            ):
-                logger.info("Attention usage", extra={"attention_credits": cost})
+            if type(cost) not in (int, float) or not 0 <= cost < float("inf"):
+                cost = None
     except Exception as error:  # noqa: BLE001 - isolate SDK and transport failures
         # CancelledError propagates. Never log provider exceptions or content.
         elapsed = round((perf_counter() - start) * 1000)
@@ -67,5 +62,5 @@ async def evaluate(
             shortcut,
             elapsed,
         )
-        return None, elapsed
-    return scores, round((perf_counter() - start) * 1000)
+        return None, elapsed, None
+    return scores, round((perf_counter() - start) * 1000), cost

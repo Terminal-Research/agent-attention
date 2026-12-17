@@ -37,7 +37,7 @@ def cutoffs(overrides: Mapping[Question, float] | None) -> dict[Question, float]
 class Participation:
     """One recommendation, with immutable scores for model judgments only.
 
-    An address-only success has no action. A host must independently authorize
+    Address-only evaluations never recommend an action. A host must independently authorize
     work, including when the model recommends silent processing.
     """
 
@@ -50,6 +50,8 @@ class Participation:
     probabilities: Mapping[Question, float]
     thresholds: Mapping[Question, float]
     elapsed_ms: int = 0
+    truncated: bool = False
+    credits: float | None = None
 
     def __post_init__(self) -> None:
         for field in ("probabilities", "thresholds"):
@@ -84,6 +86,8 @@ class Participation:
             self.probabilities,
             {**self.thresholds, **changes},
             self.elapsed_ms,
+            truncated=self.truncated,
+            credits=self.credits,
         )
 
 
@@ -92,6 +96,9 @@ def route(
     scores: Mapping[Question, float],
     overrides: Mapping[Question, float],
     elapsed: int,
+    *,
+    truncated: bool = False,
+    credits: float | None = None,
 ) -> Participation:
     """Apply independent thresholds without letting a reply grant authority."""
     thresholds = {key: overrides.get(key, 0.50) for key in scores}
@@ -110,5 +117,15 @@ def route(
     else:
         action, reason = "ignore", "conversation_complete"
     return Participation(
-        action, reason, source, addressed, work, reply, scores, thresholds, elapsed
+        action,
+        reason,
+        source,
+        addressed,
+        work,
+        reply,
+        scores,
+        thresholds,
+        elapsed,
+        truncated=truncated,
+        credits=credits,
     )
