@@ -2,6 +2,8 @@
 name = "agent-attention"
 version = "0.1.0.dev0"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Decide how an Aion agent should participate in a conversation."
 requires-python = ">=3.12"
 dependencies = [
