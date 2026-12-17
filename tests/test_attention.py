@@ -119,6 +119,14 @@ async def test_shortcuts_and_request_contract(evaluate):
                 assert set(question["criteria"]) == {"true", "false"}
 
 
+async def test_model_default_and_explicit_override(evaluate):
+    evaluate.return_value = (dict.fromkeys(Q, 0.6), 1, None)
+    await decide_participation(context(), "role")
+    assert evaluate.await_args.args[0]["model"] == "typesafe/jev-1.16"
+    await decide_participation(context(), "role", model="typesafe/jev-1.14")
+    assert evaluate.await_args.args[0]["model"] == "typesafe/jev-1.14"
+
+
 async def test_truth_table_and_replay(evaluate):
     for addressed, work, reply in product((0, 1), repeat=3):
         scores = dict(zip(Q, (addressed, work, reply), strict=True))

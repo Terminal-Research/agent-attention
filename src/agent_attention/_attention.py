@@ -97,7 +97,7 @@ async def decide_participation(
     always_allow_mention: bool = True,
     address_only: bool = False,
     thresholds: Mapping[Question, float] | None = None,
-    model: str = "typesafe/jev-1.14",
+    model: str = "typesafe/jev-1.16",
     recent: History | None = None,
     is_first_message: bool | None = None,
 ) -> Participation:

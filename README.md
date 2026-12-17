@@ -61,14 +61,14 @@ Use the sign for the answer and the magnitude for sensitivity to threshold chang
 
 ## Choosing a decision model
 
-**The default is `typesafe/jev-1.14`.** In a matched comparison Jev 1.16 missed
+**The default is `typesafe/jev-1.16`.** In a matched comparison Jev 1.16 missed
 fewer work requests and cost half as much, but selected work more often on
 messages that needed none. Choose a model based on the cost of a missed
 request and the safeguards around tools. To try another model, pass its Aion ID.
 
 ```python
 decision = await decide_participation(
-    context, prompt, recent=history, model="typesafe/jev-1.16"
+    context, prompt, recent=history, model="typesafe/jev-1.14"
 )
 ```
 
