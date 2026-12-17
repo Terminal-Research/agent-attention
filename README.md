@@ -34,14 +34,22 @@ Apply silence before streaming begins. In LangGraph use non-streaming internal c
 A typed `direct=True` or `mention=True` settles addressing. Disable either shortcut with
 `always_allow_direct_message=False` or `always_allow_mention=False`. Missing flags remain unknown.
 A full eligible turn makes one Decisions request, including direct messages and mentions.
-With `address_only=True`, read `addressed`. A successful check returns `action=None` and a shortcut
-needs no request. An outage preserves only an enabled shortcut. No result authorizes an operation.
+With `address_only=True`, read `addressed`. The action is always `None`, even for an ineligible
+turn or an outage. A shortcut needs no request. When the service is unavailable and there is
+no shortcut, `addressed` is `None`. No result authorizes an operation.
+
+If automated senders can reach your agent, enforce a durable exchange limit at the distribution.
+Count concurrent replies together, retain the count across restarts and reset it on verified
+human input. Stateless reply judgments alone cannot guarantee that an exchange will stop.
 
 Pass up to four prior turns, oldest first. A turn can be a string or a flat mapping with
 `speaker` (`sender`, `agent`, `other`) and `text`. Generic user roles in shared rooms are ambiguous.
 Use `is_first_message=True` only for a known opening. Empty history alone makes no such claim.
-The model sees up to 500 characters per prior turn and the first and last halves of a 4,000-character
-budget for the current turn. Confirm long instructions before taking action.
+The model sees up to 500 characters per prior turn. If `decision.truncated` is true, the current
+input exceeded 4,000 characters. The model sees its beginning and end separated by an omission
+marker when it runs. Ask for a shorter, complete instruction before acting.
+`decision.credits` is the quoted Aion cost. A shortcut without inference costs zero. A missing quote
+after a request yields `None`.
 
 ## Adjusting thresholds
 
