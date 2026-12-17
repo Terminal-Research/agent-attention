@@ -276,3 +276,17 @@ async def test_result_usage_and_address_only_failures(evaluate):
     for ctx in (context(missing="payload"), context(True)):
         check = await decide_participation(ctx, "role", address_only=True)
         assert check.action is None and check.credits == 0
+
+
+async def test_role_substitution_never_expands_conversation_text(evaluate):
+    evaluate.return_value = (dict.fromkeys(Q, 0.5), 1, None)
+    await decide_participation(
+        context(text="payload-only {{role}}"), "trusted {{role}}"
+    )
+    request = evaluate.await_args.args[0]
+    for question in request["questions"].values():
+        instructions = question["instructions"]
+        assert instructions.count("trusted {{role}}") == 1
+        assert "payload-only" not in instructions
+        assert "current" in instructions and "recent" in instructions
+    assert request["state"]["current"] == "payload-only {{role}}"
