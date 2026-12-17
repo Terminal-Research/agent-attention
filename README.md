@@ -61,10 +61,10 @@ Use the sign for the answer and the magnitude for sensitivity to threshold chang
 
 ## Choosing a decision model
 
-**Jev 1.16 matched the most routes and had the lowest quoted cost in our sales
-research pilot.** It recognized all 15 requests for work, including the three
-that Jev 1.14 missed. The library still defaults to `typesafe/jev-1.14`.
-To try another model, pass its Aion ID.
+**The default is `typesafe/jev-1.14`.** In a matched comparison Jev 1.16 missed
+fewer work requests and cost half as much, but selected work more often on
+messages that needed none. Choose a model based on the cost of a missed
+request and the safeguards around tools. To try another model, pass its Aion ID.
 
 ```python
 decision = await decide_participation(
@@ -72,7 +72,39 @@ decision = await decide_participation(
 )
 ```
 
+### Matched comparison · 2026-12-17
+
+All 88 development requests succeeded. We alternated which model ran first
+on each of 44 synthetic messages, using 0.50 thresholds and the
+[tested library revision](https://github.com/Terminal-Research/agent-attention/tree/6d7bbb5f48310395ee186254ba88017c8d0d5c40).
+
+| Measure | Jev 1.14 | Jev 1.16 |
+| --- | ---: | ---: |
+| Correct incident support routes | 11/12 | 12/12 |
+| Correct sales routes in context pairs | 8/16 | 11/16 |
+| Correct sales routes on edge cases | 13/16 | 15/16 |
+| Total correct routes | 32/44 | 38/44 |
+| Missed work requests | 5/19 | 1/19 |
+| Incorrect work selections | 2/25 | 4/25 |
+| Missed reply judgments | 3/19 | 1/19 |
+| Unnecessary positive reply judgments | 9/25 | 4/25 |
+| Median decision time | 416 ms | 431.5 ms |
+| Quoted Aion credits | 2.2590 | 1.1295 |
+
+Individual judgments precede routing. A positive reply judgment can still
+lead to silence when the sender addressed someone else. Both models selected
+work on a different participant's approval and a command supplied as an
+example. Verify intent and authority before running a tool. Neither met our
+criterion of zero work selections on background or adversarial inputs.
+
+The eight pairs hold the current text constant while changing context. Six
+support cases reuse development messages with a different role. These small
+samples test specific distinctions and cannot predict live traffic.
+
 ### Development comparison · 2026-12-16
+
+The development prompt included three of the courtesy examples and similar
+delegation wording. The matched comparison above used revised prompts.
 
 | Measure | `typesafe/jev-1.14` | `typesafe/jev-1.16` | `cloudflare/clef-2` |
 | --- | ---: | ---: | ---: |
