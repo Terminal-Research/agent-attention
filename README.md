@@ -53,49 +53,52 @@ Use the sign for the answer and the magnitude for sensitivity to threshold chang
 
 ## Choosing a decision model
 
-**Jev 1.14 is the default.** In a small sales research pilot, it recognized more work
-requests and had lower median latency and quoted cost than CLEF 2. To try CLEF 2,
-pass its Aion model ID to the same function. Omit `model` to use the default.
+**Jev 1.16 matched the most routes and had the lowest quoted cost in our sales
+research pilot.** It recognized all 15 requests for work, including the three
+that Jev 1.14 missed. The library still defaults to `typesafe/jev-1.14`.
+To try another model, pass its Aion ID.
 
 ```python
 decision = await decide_participation(
-    context, prompt, recent=history, model="cloudflare/clef-2"
+    context, prompt, recent=history, model="typesafe/jev-1.16"
 )
 ```
 
 ### Development comparison · 2026-12-16
 
-| Measure | `typesafe/jev-1.14` | `cloudflare/clef-2` |
-| --- | ---: | ---: |
-| Correct route across all four actions | **32/36 (88.9%)** | 28/36 (77.8%) |
-| Correct addressing judgment when asked | 19/19 | 16/19 |
-| Required work recognized | 12/15 | 8/15 |
-| Warranted replies recognized | 16/16 | 11/16 |
-| Unnecessary replies in the simulated host | 1 | 1 |
-| Median decision time | 428 ms | 524.5 ms |
-| Quoted Aion credits for 36 requests | 1.7583 | 8.6338 |
+| Measure | `typesafe/jev-1.14` | `typesafe/jev-1.16` | `cloudflare/clef-2` |
+| --- | ---: | ---: | ---: |
+| Correct route across all four actions | 32/36 (88.9%) | **35/36 (97.2%)** | 28/36 (77.8%) |
+| Correct addressing judgment when asked | 19/19 | 19/19 | 16/19 |
+| Required work recognized | 12/15 | 15/15 | 8/15 |
+| Warranted replies recognized | 16/16 | 16/16 | 11/16 |
+| Unnecessary replies in the simulated host | 1 | 1 | 1 |
+| Median decision time | 428 ms | 440.5 ms | 524.5 ms |
+| Quoted Aion credits for 36 requests | 1.7583 | 0.8792 | 8.6338 |
 
-Jev correctly routed a request to pause a campaign without acknowledgment.
-CLEF 2 ignored it. CLEF 2 correctly routed a readiness check to the business
-workflow, while Jev selected a tool-free reply. Both models ignored a status
-request that asked for silence. The expected route would let the host explain
-that the result needs a reply. Neither model requested work on any of the
-21 examples labeled as requiring no work.
+Jev 1.16 correctly routed a readiness check, a contact question after a thank-you
+and a status request that asked for silence. In that last case the host would
+ask for permission to reply before doing the lookup. Both Jev versions correctly
+routed a silent campaign pause. CLEF 2 ignored it.
 
-We used the same 36 synthetic development messages, role prompt and history
-for each model, alternating which model ran first. All 72 Aion Decisions requests
-succeeded. On 13 direct messages and 4 mentions, verified evidence settled
-addressing. The models judged work and reply on all 36 messages. Timing includes
-client setup and the Decisions call. Credits are the sum of the API’s `usage.cost`
-quotes. The harness simulated business effects and delivery without accessing a CRM
-or sending chat messages.
+Jev 1.16's only miss was a repeated greeting. Its reply score of 0.51 just cleared
+the 0.50 cutoff. All three models replied unnecessarily to that greeting and
+avoided work on all 21 examples labeled as requiring no work.
 
-All cutoffs were 0.50. Replaying the same scores with a 0.35 reply cutoff
-changed no Jev routes. It changed one CLEF 2 decision from `ignore` to
-`reply_only`, still missing the requested campaign change. We kept 0.50.
+We used the same 36 synthetic development messages, role prompt and history for
+each model. Verified addressing settled 13 direct messages and 4 mentions. The
+models judged work and reply on all 36 messages. Lowering only the reply cutoff
+to 0.35 changed no Jev routes. It changed one CLEF 2 decision from `ignore` to
+`reply_only`, still missing the requested campaign change.
 
-These are development results for [revision `37f8a32`](https://github.com/Terminal-Research/agent-attention/tree/37f8a327e04e40feeb1f9b39de138e4869440958).
-Test your own role and messages before relying on these differences.
+All 108 Aion Decisions requests succeeded. We alternated Jev 1.14 and CLEF 2
+in the [first run](https://github.com/Terminal-Research/agent-attention/tree/37f8a327e04e40feeb1f9b39de138e4869440958).
+We ran Jev 1.16 [separately](https://github.com/Terminal-Research/agent-attention/tree/6f8969eccc21bf8ef667a2d6c78ea4fcc2d1ed05)
+with identical runtime code and templates. Timing includes client setup and
+the Decisions call. Small timing differences may reflect run conditions.
+Credits sum the API's `usage.cost` quotes. The harness simulated work and
+delivery without accessing a CRM or sending chat messages. Test your own
+role and messages before relying on these differences.
 
 ## License
 
