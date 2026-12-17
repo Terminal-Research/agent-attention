@@ -1,0 +1,29 @@
+[project]
+name = "agent-attention"
+version = "0.1.0.dev0"
+description = "Decide how an Aion agent should participate in a conversation."
+requires-python = ">=3.12"
+dependencies = [
+    "aionto-sdk @ git+https://github.com/Terminal-Research/aion-python-sdk.git@bb6bbe5a14ff01f79abbb99e483032622880bf50",
+    "openai>=2.45,<4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_attention"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py312"
